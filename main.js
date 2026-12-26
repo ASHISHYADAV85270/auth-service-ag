@@ -1,13 +1,33 @@
-require('dotenv').config();
-const express = require('express');
+import express from 'express';
+import dotenv from 'dotenv';
+
+import pool from './config/db.js';
+import userRoutes from './routes/user.routes.js';
+
+dotenv.config();
+
 const app = express();
-const PORT = process.env.PORT || 3000;
 
-app.get('/', (req, res) => {
-  res.send('Hello World!');
-});
+app.use(express.json());
 
-// Start the server
-app.listen(PORT, () => {
-  console.log(`Server is running at http://localhost:${PORT}`);
-});
+app.use('/api/users', userRoutes);
+
+const startServer = async () => {
+    try {
+        await pool.query('SELECT NOW()');
+
+        console.log('PostgreSQL connected successfully!');
+
+        app.listen(process.env.PORT || 4000, () => {
+            console.log(
+                `Server running at http://localhost:${process.env.PORT || 4000}`
+            );
+        });
+
+    } catch (error) {
+        console.error('Database connection failed:', error.message);
+        process.exit(1);
+    }
+};
+
+startServer();
