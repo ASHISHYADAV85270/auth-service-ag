@@ -10,6 +10,7 @@ const app = express();
 
 app.use(express.json());
 
+app.use('/api/auth', userRoutes);
 app.use('/api/users', userRoutes);
 
 const startServer = async () => {

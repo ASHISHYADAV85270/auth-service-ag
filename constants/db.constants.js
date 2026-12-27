@@ -1,3 +1,3 @@
 export const TABLES = {
-    USERSLIST: 'userslist',
+    USERS: 'users',
 };
