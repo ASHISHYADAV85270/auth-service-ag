@@ -1,30 +1,116 @@
+import bcrypt from 'bcrypt';
+
 import pool from '../config/db.js';
 import { TABLES } from '../constants/db.constants.js';
 
-// CREATE USER
-export const createUser = async (req, res) => {
-    try {
-        const { name, email } = req.body;
+const normalizeEmail = (email) => email.trim().toLowerCase();
 
-        const result = await pool.query(
-            `INSERT INTO users (name, email)
-             VALUES ($1, $2)
-             RETURNING id, name, email, created_at`,
-            [name, email]
+// REGISTER USER
+export const registerUser = async (req, res) => {
+    try {
+        const { name, email, password } = req.body;
+
+        if (!name || !email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Name, email, and password are required'
+            });
+        }
+
+        const normalizedEmail = normalizeEmail(email);
+
+        const existingUser = await pool.query(
+            `SELECT id FROM ${TABLES.USERSLIST} WHERE email = $1`,
+            [normalizedEmail]
         );
 
-        res.status(201).json({
+        if (existingUser.rows.length > 0) {
+            return res.status(409).json({
+                success: false,
+                message: 'Email already exists'
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        const result = await pool.query(
+            `INSERT INTO ${TABLES.USERSLIST} (name, email, password)
+             VALUES ($1, $2, $3)
+             RETURNING id, name, email, created_at`,
+            [name.trim(), normalizedEmail, hashedPassword]
+        );
+
+        return res.status(201).json({
             success: true,
-            message: 'User created successfully',
+            message: 'User registered successfully',
             data: result.rows[0]
         });
 
     } catch (error) {
         console.error(error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: 'Registration failed'
+        });
+    }
+};
+
+// LOGIN USER
+export const loginUser = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        if (!email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email and password are required'
+            });
+        }
+
+        const normalizedEmail = normalizeEmail(email);
+
+        const result = await pool.query(
+            `SELECT id, name, email, password, created_at
+             FROM ${TABLES.USERSLIST}
+             WHERE email = $1`,
+            [normalizedEmail]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid email or password'
+            });
+        }
+
+        const user = result.rows[0];
+        const passwordMatches = await bcrypt.compare(password, user.password);
+
+        if (!passwordMatches) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid email or password'
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Login successful',
+            data: {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                created_at: user.created_at
+            }
+        });
+
+    } catch (error) {
+        console.error(error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: 'Login failed'
         });
     }
 };
@@ -32,20 +118,23 @@ export const createUser = async (req, res) => {
 // GET ALL USERS
 export const getUsers = async (req, res) => {
     try {
-        console.log('Fetching users from the database...');
         const result = await pool.query(
-            `SELECT id, name, email, created_at FROM ${TABLES.USERSLIST} ORDER BY created_at DESC`
+            `SELECT id, name, email, created_at
+             FROM ${TABLES.USERSLIST}
+             ORDER BY created_at DESC`
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             data: result.rows
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error(error.message);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: 'Failed to fetch users'
         });
     }
 };
