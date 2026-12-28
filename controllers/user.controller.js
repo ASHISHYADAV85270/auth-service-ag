@@ -20,7 +20,7 @@ export const registerUser = async (req, res) => {
         const normalizedEmail = normalizeEmail(email);
 
         const existingUser = await pool.query(
-            `SELECT id FROM ${TABLES.USERS} WHERE email = $1`,
+            `SELECT id FROM ${TABLES.USERSLIST} WHERE email = $1`,
             [normalizedEmail]
         );
 
@@ -34,7 +34,7 @@ export const registerUser = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const result = await pool.query(
-            `INSERT INTO ${TABLES.USERS} (name, email, password)
+            `INSERT INTO ${TABLES.USERSLIST} (name, email, password)
              VALUES ($1, $2, $3)
              RETURNING id, name, email, created_at`,
             [name.trim(), normalizedEmail, hashedPassword]
@@ -72,7 +72,7 @@ export const loginUser = async (req, res) => {
 
         const result = await pool.query(
             `SELECT id, name, email, password, created_at
-             FROM ${TABLES.USERS}
+             FROM ${TABLES.USERSLIST}
              WHERE email = $1`,
             [normalizedEmail]
         );
@@ -115,15 +115,12 @@ export const loginUser = async (req, res) => {
     }
 };
 
-// Legacy create-user route
-export const createUser = registerUser;
-
 // GET ALL USERS
 export const getUsers = async (req, res) => {
     try {
         const result = await pool.query(
             `SELECT id, name, email, created_at
-             FROM ${TABLES.USERS}
+             FROM ${TABLES.USERSLIST}
              ORDER BY created_at DESC`
         );
 
