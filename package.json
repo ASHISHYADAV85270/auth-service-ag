@@ -4,8 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node main.js",
-    "dev": "nodemon main.js"
+    "dev": "nodemon src/server.js",
+    "db:create": "node-pg-migrate create",
+    "db:up": "dotenv -e .env -- node-pg-migrate up",
+    "db:down": "dotenv -e .env -- node-pg-migrate down"
   },
   "repository": {
     "type": "git",
@@ -26,6 +28,8 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "dotenv-cli": "^11.1.0",
+    "node-pg-migrate": "^9.0.1",
     "nodemon": "^3.1.14"
   }
 }
