@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 
 import pool from '../config/db.js';
 import { TABLES } from '../constants/db.constants.js';
+import { generateAuthToken } from '../utils/jwt.js';
 
 
 
@@ -115,7 +116,7 @@ export const loginUser = async (req, res) => {
         await client.query('BEGIN');
 
         const result = await client.query(
-            `SELECT u.user_id , u.name , u.email , a.hashed_password FROM userslist u
+            `SELECT u.user_id , u.name , u.email , u.gender , u.phone , a.hashed_password FROM userslist u
             LEFT JOIN auth_table a ON a.user_id = u.user_id
             WHERE u.email = $1`,
             [normalizedEmail]
@@ -147,12 +148,26 @@ export const loginUser = async (req, res) => {
 
         await client.query('COMMIT');
 
+        // Generate JWT
+        const authToken = generateAuthToken(user);
+
+
+        // Send token through HTTP-only cookie
+        res.cookie('authToken', authToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 15 * 60 * 1000,
+            path: '/'
+        });
+
         return res.status(200).json({
             success: true,
             message: 'Login successful',
             data: {
                 name: user.name,
-                email: user.email,
+                gender: user.gender,
+                phone: user.phone,
             }
         });
 
