@@ -96,6 +96,7 @@ export const registerUser = async (req, res) => {
 
 // LOGIN USER
 export const loginUser = async (req, res) => {
+    const client = await pool.connect();
     try {
         const { email, password } = req.body;
 
@@ -106,17 +107,22 @@ export const loginUser = async (req, res) => {
             });
         }
 
+
         const normalizedEmail = normalizeEmail(email);
 
-        const result = await pool.query(
-            `SELECT u.user_id , u.name , a.hashed_password FROM userslist u
+
+        // Start transaction
+        await client.query('BEGIN');
+
+        const result = await client.query(
+            `SELECT u.user_id , u.name , u.email , a.hashed_password FROM userslist u
             LEFT JOIN auth_table a ON a.user_id = u.user_id
-            WHERE u.email = $1
-            RETURNING u.user_id , u.name , a.hashed_password`,
+            WHERE u.email = $1`,
             [normalizedEmail]
         );
 
         if (result.rows.length === 0) {
+            await client.query('ROLLBACK');
             return res.status(401).json({
                 success: false,
                 message: 'Please Verify Your Credentials'
@@ -127,20 +133,26 @@ export const loginUser = async (req, res) => {
         const passwordMatches = await bcrypt.compare(password, user.hashed_password);
 
         if (!passwordMatches) {
+            await client.query('ROLLBACK');
             return res.status(401).json({
                 success: false,
                 message: 'Invalid email or password'
             });
         }
 
+        const updateLoginTime = await client.query(
+            `UPDATE auth_table SET last_logged_in = NOW() WHERE user_id = $1`,
+            [user.user_id]
+        );
+
+        await client.query('COMMIT');
+
         return res.status(200).json({
             success: true,
             message: 'Login successful',
             data: {
-                id: user.user_id,
                 name: user.name,
                 email: user.email,
-                created_at: user.created_at
             }
         });
 
@@ -151,5 +163,8 @@ export const loginUser = async (req, res) => {
             success: false,
             message: 'Login failed'
         });
+    }
+    finally {
+        client.release();
     }
 };
