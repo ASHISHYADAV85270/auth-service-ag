@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 export const verifyAuthToken = (req, res, next) => {
     try {
         const token = req.cookies?.authToken;
-
+        console.log('Token from cookies:', token); // Debugging line
         if (!token) {
             return res.status(401).json({
                 message: 'Invalid or expired token'
@@ -14,6 +14,7 @@ export const verifyAuthToken = (req, res, next) => {
             token,
             process.env.JWT_SECRET
         );
+        console.log('Decoded token:', decoded); // Debugging line
 
         req.user = decoded;
 

@@ -2,9 +2,8 @@ import bcrypt from 'bcrypt';
 
 import pool from '../config/db.js';
 import { TABLES } from '../constants/db.constants.js';
-import { generateAuthToken } from '../utils/jwt.js';
-
-
+import { generateTokenPair } from '../services/tokenService.js';
+import { setAuthCookies } from '../services/cookieService.js';
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
@@ -130,8 +129,9 @@ export const loginUser = async (req, res) => {
             });
         }
 
-        const user = result.rows[0];
-        const passwordMatches = await bcrypt.compare(password, user.hashed_password);
+        // whenever we are creating a authtoken we are using only user_id and email
+        const user = { user_id: result.rows[0].user_id, email: result.rows[0].email };
+        const passwordMatches = await bcrypt.compare(password, result.rows[0].hashed_password);
 
         if (!passwordMatches) {
             await client.query('ROLLBACK');
@@ -141,38 +141,41 @@ export const loginUser = async (req, res) => {
             });
         }
 
-        const updateLoginTime = await client.query(
+        await client.query(
             `UPDATE auth_table SET last_logged_in = NOW() WHERE user_id = $1`,
             [user.user_id]
         );
 
+        const {
+            authToken,
+            hashedRefreshToken,
+            refreshTokenExpiry
+        } = generateTokenPair(user);
+
+
+        await pool.query(
+            `INSERT INTO refresh_tokens
+                (user_id, token_hash, expires_at)
+            VALUES ($1, $2, $3)`,
+            [
+                user.user_id,
+                hashedRefreshToken,
+                refreshTokenExpiry
+            ]
+        );
+
         await client.query('COMMIT');
 
-        // Generate JWT
-        const authToken = generateAuthToken(user);
-
-
-        // Send token through HTTP-only cookie
-        res.cookie('authToken', authToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            maxAge: 15 * 60 * 1000,
-            path: '/'
-        });
+        setAuthCookies(res, authToken, hashedRefreshToken);
 
         return res.status(200).json({
             success: true,
             message: 'Login successful',
-            data: {
-                name: user.name,
-                gender: user.gender,
-                phone: user.phone,
-            }
         });
 
     } catch (error) {
         console.error(error.message);
+        await client.query('ROLLBACK');
 
         return res.status(500).json({
             success: false,
