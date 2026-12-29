@@ -146,6 +146,14 @@ export const loginUser = async (req, res) => {
             [user.user_id]
         );
 
+        await client.query(
+        `UPDATE refresh_tokens
+         SET revoked_at = NOW()
+         WHERE user_id = $1
+         AND revoked_at IS NULL`,
+        [user.user_id]
+        );
+
         const {
             authToken,
             hashedRefreshToken,
