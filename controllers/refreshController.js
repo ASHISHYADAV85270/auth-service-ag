@@ -66,12 +66,13 @@ export const refreshAccessToken = async (req, res) => {
         };
         const { authToken : newAuthToken, refreshToken : newRefreshToken , hashedRefreshToken : newHashedRefreshToken  , refreshTokenExpiry : newExpiry } = generateTokenPair(user);
 
-        // Revoke old refresh token
+
         await client.query(
-            `UPDATE refresh_tokens
-             SET revoked_at = NOW()
-             WHERE id = $1`,
-            [tokenRecord.id]
+        `UPDATE refresh_tokens
+         SET revoked_at = NOW()
+         WHERE user_id = $1
+         AND revoked_at IS NULL`,
+        [user.user_id]
         );
 
         // Store new refresh token
