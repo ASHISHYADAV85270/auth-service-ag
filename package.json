@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon src/server.js",
+    "dev": "nodemon ./server.js",
     "db:create": "node-pg-migrate create",
     "db:up": "dotenv -e .env -- node-pg-migrate up",
     "db:down": "dotenv -e .env -- node-pg-migrate down",
