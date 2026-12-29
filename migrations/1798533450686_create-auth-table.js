@@ -1,38 +1,65 @@
 
 export const up = (pgm) => {
-    // Create auth table
+
+    // 1. Create auth table if it doesn't exist
     pgm.createTable('authtable', {
         id: {
             type: 'uuid',
             primaryKey: true,
             notNull: true,
-            default: pgm.func('gen_random_uuid()'),
+            default: pgm.func('gen_random_uuid()')
         },
         user_id: {
-            type: 'uuid',
-            references: 'userslist(user_id)',
-            onDelete: 'CASCADE',
+            type: 'uuid'
         },
         email: {
             type: 'varchar(255)',
-            notNull: true,
+            notNull: true
         },
         hashed_password: {
             type: 'varchar(255)',
-            notNull: true,
+            notNull: true
         },
         last_logged_in: {
-            type: 'timestamp',
-        },
+            type: 'timestamp'
+        }
+    }, {
+        ifNotExists: true
     });
 
-    // Create unique index on email
+    // 2. Add foreign key only if it doesn't exist
+    pgm.sql(`
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1
+                FROM information_schema.table_constraints
+                WHERE constraint_name = 'authtable_user_id_fkey'
+                AND table_schema = 'public'
+                AND table_name = 'authtable'
+            ) THEN
+                ALTER TABLE public.authtable
+                ADD CONSTRAINT authtable_user_id_fkey
+                FOREIGN KEY (user_id)
+                REFERENCES public.userslist(user_id)
+                ON DELETE CASCADE;
+            END IF;
+        END $$;
+    `);
+
+    // 3. Create unique index if it doesn't exist
     pgm.addIndex('authtable', 'email', {
         unique: true,
         name: 'authtable_email_key',
+        ifNotExists: true
     });
+
 };
 
 export const down = (pgm) => {
-    pgm.dropTable('authtable');
+
+    pgm.dropTable('authtable', {
+        ifExists: true
+    });
+
 };

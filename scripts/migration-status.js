@@ -21,14 +21,23 @@ async function checkMigrationStatus() {
             .filter(file => /^\d+/.test(file))
             .sort();
 
-        // Read executed migrations from PostgreSQL
-        const result = await pool.query(`
-            SELECT name
-            FROM public.${MIGRATIONS_TABLE}
-            ORDER BY id;
+        // Check whether migration history table exists
+        const tableCheck = await pool.query(`
+            SELECT to_regclass('public.${MIGRATIONS_TABLE}') AS table_name;
         `);
 
-        const executed = new Set(result.rows.map(row => row.name));
+        let executed = new Set();
+
+        // Fetch executed migrations only if table exists
+        if (tableCheck.rows[0].table_name) {
+            const result = await pool.query(`
+                SELECT name
+                FROM public.${MIGRATIONS_TABLE}
+                ORDER BY id;
+            `);
+
+            executed = new Set(result.rows.map(row => row.name));
+        }
 
         console.log('\n========== MIGRATION STATUS ==========\n');
 
@@ -36,7 +45,10 @@ async function checkMigrationStatus() {
         let pending = 0;
 
         for (const file of files) {
-            const migrationName = file.replace(/\.(js|cjs|mjs|ts|sql)$/, '');
+            const migrationName = file.replace(
+                /\.(js|cjs|mjs|ts|sql)$/,
+                ''
+            );
 
             const isExecuted = executed.has(migrationName);
 
