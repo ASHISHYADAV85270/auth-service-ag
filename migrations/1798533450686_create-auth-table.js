@@ -2,7 +2,7 @@
 export const up = (pgm) => {
 
     // 1. Create auth table if it doesn't exist
-    pgm.createTable('authtable', {
+    pgm.createTable('auth_table', {
         id: {
             type: 'uuid',
             primaryKey: true,
@@ -34,12 +34,12 @@ export const up = (pgm) => {
             IF NOT EXISTS (
                 SELECT 1
                 FROM information_schema.table_constraints
-                WHERE constraint_name = 'authtable_user_id_fkey'
+                WHERE constraint_name = 'auth_table_user_id_fkey'
                 AND table_schema = 'public'
-                AND table_name = 'authtable'
+                AND table_name = 'auth_table'
             ) THEN
-                ALTER TABLE public.authtable
-                ADD CONSTRAINT authtable_user_id_fkey
+                ALTER TABLE public.auth_table
+                ADD CONSTRAINT auth_table_user_id_fkey
                 FOREIGN KEY (user_id)
                 REFERENCES public.userslist(user_id)
                 ON DELETE CASCADE;
@@ -48,9 +48,9 @@ export const up = (pgm) => {
     `);
 
     // 3. Create unique index if it doesn't exist
-    pgm.addIndex('authtable', 'email', {
+    pgm.addIndex('auth_table', 'email', {
         unique: true,
-        name: 'authtable_email_key',
+        name: 'auth_table_email_key',
         ifNotExists: true
     });
 
@@ -58,7 +58,7 @@ export const up = (pgm) => {
 
 export const down = (pgm) => {
 
-    pgm.dropTable('authtable', {
+    pgm.dropTable('auth_table', {
         ifExists: true
     });
 
