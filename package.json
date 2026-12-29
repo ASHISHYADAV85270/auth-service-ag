@@ -7,7 +7,9 @@
     "dev": "nodemon src/server.js",
     "db:create": "node-pg-migrate create",
     "db:up": "dotenv -e .env -- node-pg-migrate up",
-    "db:down": "dotenv -e .env -- node-pg-migrate down"
+    "db:down": "dotenv -e .env -- node-pg-migrate down",
+    "migration:status": "node scripts/migration-status.js",
+    "migration:up": "node-pg-migrate up"
   },
   "repository": {
     "type": "git",
