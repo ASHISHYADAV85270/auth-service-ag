@@ -4,6 +4,9 @@ import pool from '../config/db.js';
 import { TABLES } from '../constants/db.constants.js';
 import { generateTokenPair } from '../services/tokenService.js';
 import { setAuthCookies } from '../services/cookieService.js';
+import { sendRegistrationEmail } from '../services/email.service.js';
+import { validateUser } from '../utils/user.validation.js';
+
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
@@ -14,13 +17,15 @@ export const registerUser = async (req, res) => {
 
     try {
         const { name, email, gender, phone, status } = req.body;
+        const validationError = validateUser(req.body);
 
-        if (!name || !email) {
+        if (validationError) {
             return res.status(400).json({
                 success: false,
-                message: 'Name and email are required'
+                message: validationError
             });
         }
+
 
         const normalizedEmail = normalizeEmail(email);
 
@@ -42,20 +47,18 @@ export const registerUser = async (req, res) => {
             });
         }
 
-        console.log('Registering user:', { name, email: normalizedEmail, gender, phone, status });
-        // Hash password
-        const hashedPassword = await bcrypt.hash(email, 10);
-
         // Insert into userslist
         const result = await client.query(
             `INSERT INTO ${TABLES.USERSLIST}
-                (name, email, gender, phone, status)
-             VALUES ($1, $2, $3, $4, $5)
-             RETURNING user_id, name, email`,
+            (name, email, gender, phone, status)
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING user_id, name, email`,
             [name.trim(), normalizedEmail, gender, phone, status]
         );
-
+        
         const userId = result.rows[0].user_id;
+        // Hash password
+        const hashedPassword = await bcrypt.hash(userId, 10);
 
         // Insert into auth_table
         const authResult = await client.query(
@@ -68,9 +71,11 @@ export const registerUser = async (req, res) => {
         // Both inserts successful
         await client.query('COMMIT');
 
+        await sendRegistrationEmail(normalizedEmail, normalizedEmail, userId);
+
         return res.status(201).json({
             success: true,
-            message: `User registered successfully u can login with your email ${normalizedEmail} `,
+            message: `User registered successfully u can login with your email ${normalizedEmail} and your password is ${userId}`,
             data: {
                 user: result.rows[0],
             }
