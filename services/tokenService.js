@@ -13,11 +13,16 @@ export const generateTokenPair = (user) => {
         .update(refreshToken)
         .digest('hex');
 
-    const refreshTokenExpiry = new Date(
-        Date.now() + 7 * 24 * 60 * 60 * 1000
+
+    const expiryDays = Number(
+        process.env.REFRESH_TOKEN_EXPIRES_IN_DAYS || 7
     );
 
-    return {
+    const refreshTokenExpiry = new Date(
+        Date.now() + expiryDays * 24 * 60 * 60 * 1000
+    );
+
+     return {
         authToken,
         refreshToken,
         hashedRefreshToken,
