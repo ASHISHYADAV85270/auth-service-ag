@@ -4,7 +4,7 @@ import pool from '../config/db.js';
 import { TABLES } from '../constants/db.constants.js';
 import { generateTokenPair } from '../services/tokenService.js';
 import { setAuthCookies } from '../services/cookieService.js';
-import { sendRegistrationEmail } from '../services/email.service.js';
+import { sendRegistrationEmail , sendForgetPasswordEmail } from '../services/email.service.js';
 import { validateUser } from '../utils/user.validation.js';
 
 
@@ -253,11 +253,75 @@ export const resetPassword = async (req, res) => {
             [hashedPassword, userId]
         );
 
+        sendResetPasswordEmail(normalizedEmail);
+
         await client.query('COMMIT');
 
         return res.status(200).json({
             success: true,
             message: 'Password reset successful'
+        });
+
+    } catch (error) {
+        console.error(error.message);
+        await client.query('ROLLBACK');
+
+        return res.status(500).json({
+            success: false,
+            message: 'Password reset failed'
+        });
+    } finally {
+        client.release();
+    }
+}
+
+
+export const forgetPassword = async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const { email } = req.body;
+            if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email is required'
+            });
+        }
+
+        const normalizedEmail = normalizeEmail(email);
+        // Start transaction
+        await client.query('BEGIN');
+
+        const result = await client.query(
+            `SELECT u.user_id , a.hashed_password FROM ${TABLES.USERSLIST} u
+            INNER JOIN ${TABLES.AUTHTABLE} a ON u.user_id = a.user_id
+            WHERE u.email = $1`,
+            [normalizedEmail]
+        )
+
+        if (result.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+
+        const userId = result.rows[0].user_id;
+        const newPassword = Math.random().toString(36).slice(-8);
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+        await client.query(
+            `UPDATE ${TABLES.AUTHTABLE} SET hashed_password = $1 WHERE user_id = $2`,
+            [hashedPassword, userId]
+        );
+
+        sendForgetPasswordEmail(normalizedEmail,newPassword);
+
+        await client.query('COMMIT');
+
+        return res.status(200).json({
+            success: true,
+            message: 'Forget Password successful, please check your email for the new password'
         });
 
     } catch (error) {
