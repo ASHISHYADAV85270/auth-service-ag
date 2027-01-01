@@ -79,18 +79,34 @@ export const sendOTPEmail = async (
 
 // Password reset
 export const sendResetPasswordEmail = async (
-    email,
-    resetLink
+    email
 ) => {
 
     return sendEmail({
         to: email,
-        subject: 'Reset your password',
+        subject: 'Your Password Has been Reset Successfully',
         html: `
             <h2>Password Reset</h2>
-            <a href="${resetLink}">
-                Reset Password
-            </a>
+            <p>Your password has been reset successfully.</p>
         `
     });
 };
+
+
+// Forget password 
+export const sendForgetPasswordEmail = async (
+    email,
+    newPassword     
+) => {
+
+    return sendEmail({
+        to: email,
+        subject: 'Your Password Has been Reset Successfully',
+        html: `
+            <h2>Here are your new credentials</h2>
+            <p>Your password has been reset successfully.</p>
+            <p>Email: ${email}</p>
+            <p>Password: ${newPassword}</p>
+        `
+    });
+}
