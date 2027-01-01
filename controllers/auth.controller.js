@@ -199,3 +199,76 @@ export const loginUser = async (req, res) => {
         client.release();
     }
 };
+
+
+export const resetPassword = async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const { email, newPassword , oldPassword } = req.body;
+        console.log('Reset Password Request:', req.body);
+
+        if (!email || !newPassword || !oldPassword) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email, new password, and old password are required'
+            });
+        }
+
+        const normalizedEmail = normalizeEmail(email);
+
+        // Start transaction
+        await client.query('BEGIN');
+
+        const result = await client.query(
+            `SELECT u.user_id , a.hashed_password FROM ${TABLES.USERSLIST} u
+            INNER JOIN ${TABLES.AUTHTABLE} a ON u.user_id = a.user_id
+            WHERE u.email = $1`,
+            [normalizedEmail]
+        )
+
+        if (result.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+
+        const userId = result.rows[0].user_id;
+        const oldHashedPassword = result.rows[0].hashed_password;
+        // verify old password
+        const passwordMatches = await bcrypt.compare(oldPassword, oldHashedPassword);
+
+        if (!passwordMatches) {
+            await client.query('ROLLBACK');
+            return res.status(401).json({
+                success: false,
+                message: 'Old password is incorrect'
+            });
+        }
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+        await client.query(
+            `UPDATE ${TABLES.AUTHTABLE} SET hashed_password = $1 WHERE user_id = $2`,
+            [hashedPassword, userId]
+        );
+
+        await client.query('COMMIT');
+
+        return res.status(200).json({
+            success: true,
+            message: 'Password reset successful'
+        });
+
+    } catch (error) {
+        console.error(error.message);
+        await client.query('ROLLBACK');
+
+        return res.status(500).json({
+            success: false,
+            message: 'Password reset failed'
+        });
+    } finally {
+        client.release();
+    }
+}
